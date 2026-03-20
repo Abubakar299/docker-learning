@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Docker Learning Flowchart</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 32px 16px; }
+    .docker-wrap { width: 100%; max-width: 680px; }
+    h1 { font-size: 18px; font-weight: 600; color: #f1f5f9; margin-bottom: 20px; text-align: center; letter-spacing: -0.3px; }
+    .phase-bar { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+    .phase-pill { padding: 4px 12px; border-radius: 20px; font-size: 11px; cursor: pointer; border: 1.5px solid transparent; transition: opacity .15s; font-family: inherit; }
+    .phase-pill.active { font-weight: 600; }
+    .step-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .step-dots { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; cursor: pointer; transition: transform .15s; border: none; padding: 0; }
+    .dot:hover { transform: scale(1.3); }
+    .nav-btn { background: #1e2030; border: 1px solid #2d3148; color: #e2e8f0; border-radius: 6px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .nav-btn:hover { background: #252840; }
+    .card { border-radius: 12px; padding: 20px 24px; border: 1.5px solid; }
+    .card-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+    .step-num { font-size: 11px; font-weight: 500; }
+    .step-title { font-size: 17px; font-weight: 600; }
+    .step-desc { font-size: 13px; margin-bottom: 14px; line-height: 1.5; }
+    .code-block { background: #0d0f18; border-radius: 8px; padding: 14px 16px; font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; font-size: 12.5px; color: #cdd6f4; white-space: pre; overflow-x: auto; line-height: 1.7; border: 1px solid rgba(255,255,255,0.06); }
+    .phase-label { font-size: 11px; font-weight: 600; margin-bottom: 6px; letter-spacing: 0.4px; text-transform: uppercase; }
+    .progress { font-size: 12px; color: #64748b; text-align: right; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<div class="docker-wrap">
+  <h1>Docker Learning Flowchart</h1>
+  <div class="phase-bar" id="phasebar"></div>
+  <div class="step-nav">
+    <button class="nav-btn" onclick="go(-1)">← Prev</button>
+    <div class="step-dots" id="dots"></div>
+    <button class="nav-btn" onclick="go(1)">Next →</button>
+  </div>
+  <div class="card" id="card"></div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<script>
+const steps = [
+  { phase: 0, title: "Write app (Flask)", desc: "Create the Python web app that will be containerised.", code: `from flask import Flask\napp = Flask(__name__)\n\n@app.route('/')\ndef hello():\n    return 'Hello World'\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=5002)` },
+  { phase: 0, title: "Create Dockerfile", desc: "Write the recipe that tells Docker how to package your app.", code: `FROM python:3.8-slim\nWORKDIR /app\nCOPY . .\nRUN pip install flask mysqlclient\nEXPOSE 5002\nCMD ["python", "app.py"]` },
+  { phase: 1, title: "Build image", desc: "Cook the recipe into a reusable, portable package.", code: `docker build -t flask-mysql .` },
+  { phase: 1, title: "Run container", desc: "Serve the finished image so people can use the app.", code: `docker run -p 5002:5002 flask-mysql` },
+  { phase: 2, title: "Add database", desc: "Spin up a MySQL container as a storage room for data.", code: `docker run -d --name mydb \\\n  -e MYSQL_ROOT_PASSWORD=my-secret-pw \\\n  mysql:8` },
+  { phase: 2, title: "Fix networking", desc: "Create a shared network so containers can talk to each other.", code: `docker network create my-app-network\n\ndocker run -d --name mydb --network my-app-network \\\n  -e MYSQL_ROOT_PASSWORD=my-secret-pw mysql:8\n\ndocker run -p 5002:5002 --network my-app-network flask-mysql` },
+  { phase: 3, title: "Docker Compose", desc: "Replace all those run commands with one tidy config file.", code: `services:\n  web:\n    build: .\n    ports:\n      - "5002:5002"\n    depends_on:\n      - mydb\n  mydb:\n    image: mysql:8` },
+  { phase: 4, title: "Push to registry", desc: "Store your image in the cloud so any machine can pull it.", code: `docker tag flask-mysql:latest <ecr-url>/flask-mysql:latest\ndocker push <ecr-url>/flask-mysql:latest` },
+  { phase: 4, title: "Pull & run anywhere", desc: "Send the packaged app to a server, teammate, or the cloud.", code: `docker pull <ecr-url>/flask-mysql:latest\ndocker run -p 5002:5002 <ecr-url>/flask-mysql:latest` },
+  { phase: 5, title: "Optimise image", desc: "Use multi-stage builds to strip out build tools and shrink the image.", code: `FROM python:3.8-slim AS build\n# install build deps...\n\nFROM python:3.8-slim\nCOPY --from=build /app /app` },
+  { phase: 5, title: "Manage & clean", desc: "Keep Docker tidy so your system stays fast and organised.", code: `docker images          # list images\ndocker ps              # list running containers\ndocker stop <id>       # stop a container\ndocker rm <id>         # remove a container\ndocker system prune    # clean up unused resources` },
+];
+
+const phases = [
+  { label: "Setup",       fill: "#3C3489", stroke: "#CECBF6", text: "#EEEDFE" },
+  { label: "Build & run", fill: "#085041", stroke: "#9FE1CB", text: "#E1F5EE" },
+  { label: "Networking",  fill: "#633806", stroke: "#FAC775", text: "#FAEEDA" },
+  { label: "Compose",     fill: "#0C447C", stroke: "#B5D4F4", text: "#E6F1FB" },
+  { label: "Registry",    fill: "#712B13", stroke: "#F5C4B3", text: "#FAECE7" },
+  { label: "Advanced",    fill: "#444441", stroke: "#D3D1C7", text: "#F1EFE8" },
+];
+
+let cur = 0;
+
+function render() {
+  const s = steps[cur];
+  const ph = phases[s.phase];
+  const card = document.getElementById('card');
+  card.style.background = ph.fill;
+  card.style.borderColor = ph.stroke;
+  card.innerHTML = `
+    <div class="phase-label" style="color:${ph.stroke}">${ph.label}</div>
+    <div class="card-header">
+      <span class="step-num" style="color:${ph.stroke}">Step ${cur + 1} of ${steps.length}</span>
+      <span class="step-title" style="color:${ph.text}">${s.title}</span>
+    </div>
+    <div class="step-desc" style="color:${ph.stroke}">${s.desc}</div>
+    <div class="code-block">${s.code}</div>
+  `;
+  const dots = document.getElementById('dots');
+  dots.innerHTML = steps.map((st, i) => {
+    const p = phases[st.phase];
+    return `<button class="dot" onclick="jump(${i})" title="Step ${i+1}: ${st.title}" style="background:${i===cur?p.stroke:p.fill};border:1.5px solid ${p.stroke};opacity:${i===cur?1:0.6}"></button>`;
+  }).join('');
+  document.getElementById('progress').textContent = `${cur + 1} / ${steps.length}`;
+  document.querySelectorAll('.phase-pill').forEach((el, i) => {
+    el.classList.toggle('active', i === s.phase);
+    el.style.opacity = i === s.phase ? '1' : '0.5';
+    el.style.borderColor = i === s.phase ? phases[i].stroke : 'transparent';
+  });
+}
+
+function go(d) { cur = (cur + d + steps.length) % steps.length; render(); }
+function jump(i) { cur = i; render(); }
+function jumpPhase(p) { cur = steps.findIndex(s => s.phase === p); render(); }
+
+const pb = document.getElementById('phasebar');
+phases.forEach((p, i) => {
+  const el = document.createElement('button');
+  el.className = 'phase-pill';
+  el.textContent = p.label;
+  el.style.background = p.fill;
+  el.style.color = p.text;
+  el.onclick = () => jumpPhase(i);
+  pb.appendChild(el);
+});
+
+render();
+</script>
+</body>
+</html>
